@@ -243,6 +243,21 @@ class LiveRoomController extends GetxController
     return playerInit()?.whenComplete(_startSizeSub);
   }
 
+  void onCast() {
+    final url = videoUrl;
+    if (url == null || url.isEmpty) {
+      SmartDialog.showToast('直播地址尚未准备好');
+      return;
+    }
+    Get.toNamed(
+      '/dlna',
+      parameters: {
+        'url': url,
+        'title': title.value,
+      },
+    );
+  }
+
   Future<void> queryLiveInfoH5() async {
     final res = await LiveHttp.liveRoomInfoH5(roomId: roomId);
     if (res case Success(:final response)) {

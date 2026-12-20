@@ -238,6 +238,19 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
     );
   }
 
+  Widget _castBtn() {
+    return ComBtn(
+      height: _kBtnHeight,
+      tooltip: '投屏',
+      onTap: liveController.onCast,
+      icon: const Icon(
+        size: 18,
+        Icons.cast,
+        color: Colors.white,
+      ),
+    );
+  }
+
   Widget _moreBtn(bool isFSOrPip, NativePlayer player) {
     return SizedBox.square(
       dimension: 30,
@@ -320,6 +333,7 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
               _pipBtn(),
             Obx(_playAudioBuilder),
             if (PlatformUtils.isMobile) Obx(_backgroundPlayBuilder),
+            _castBtn(),
             _scheduleBtn(),
             if (plPlayerController.videoPlayerController case final player?)
               _moreBtn(isFSOrPip, player),
