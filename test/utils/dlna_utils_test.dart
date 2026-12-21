@@ -1,7 +1,20 @@
+import 'package:PiliPlus/models/common/video/base_quality.dart';
+import 'package:PiliPlus/models_new/live/live_room_play_info/codec.dart';
+import 'package:PiliPlus/models_new/live/live_room_play_info/format.dart';
+import 'package:PiliPlus/models_new/live/live_room_play_info/stream.dart';
+import 'package:PiliPlus/models_new/live/live_room_play_info/url_info.dart';
 import 'package:PiliPlus/utils/dlna_utils.dart';
 import 'package:dlna_dart/dlna.dart';
-import 'package:dlna_dart/xmlParser.dart';
+import 'package:dlna_dart/xmlParser.dart' show DeviceInfo, VideoMime;
 import 'package:flutter_test/flutter_test.dart';
+
+CodecItem codec(String name) => CodecItem(
+  codecName: name,
+  currentQn: LiveQuality.bluRay,
+  acceptQn: const [LiveQuality.bluRay],
+  baseUrl: '/live/index.m3u8',
+  urlInfo: [UrlInfo(host: 'https://live.example.com', extra: '?token=1')],
+);
 
 DLNADevice deviceWithControlUrl(String path) => DLNADevice(
   DeviceInfo(
@@ -87,5 +100,64 @@ void main() {
     expect(soap, contains('<CurrentURIMetaData>&lt;DIDL-Lite'));
     expect(soap, isNot(contains('<CurrentURIMetaData><DIDL-Lite')));
     expect(soap, contains('Test &amp;amp; TV'));
+  });
+
+  test('live casting prefers HLS TS with AVC over the selected FLV stream', () {
+    final source = findLiveDlnaSource([
+      Stream(
+        protocolName: 'http_stream',
+        format: [
+          Format(formatName: 'flv', codec: [codec('avc')]),
+        ],
+      ),
+      Stream(
+        protocolName: 'http_hls',
+        format: [
+          Format(formatName: 'fmp4', codec: [codec('avc')]),
+          Format(formatName: 'ts', codec: [codec('hevc'), codec('avc')]),
+        ],
+      ),
+    ]);
+
+    expect(source, isNotNull);
+    expect(source!.type, VideoMime.hls);
+    expect(source.url, 'https://live.example.com/live/index.m3u8?token=1');
+  });
+
+  test('live casting returns null when no HLS source is available', () {
+    expect(
+      findLiveDlnaSource([
+        Stream(
+          protocolName: 'http_stream',
+          format: [
+            Format(formatName: 'flv', codec: [codec('avc')]),
+          ],
+        ),
+      ]),
+      isNull,
+    );
+    expect(liveDlnaMimeType('flv'), VideoMime.flv);
+    expect(liveDlnaMimeType('ts'), VideoMime.ts);
+    expect(liveDlnaMimeType('fmp4'), VideoMime.mp4);
+  });
+
+  test('DLNA SOAP faults are surfaced to the user', () {
+    expect(
+      () => throwIfDlnaFault(
+        '<s:Envelope><s:Body><s:Fault><faultcode>501</faultcode></s:Fault></s:Body></s:Envelope>',
+      ),
+      throwsFormatException,
+    );
+    expect(describeDlnaError(const FormatException('设备拒绝了播放地址')), '设备拒绝了播放地址');
+    expect(
+      describeDlnaError(
+        Exception('request https://tv/control error , status 500 token=secret'),
+      ),
+      'HTTP 500',
+    );
+    expect(
+      () => throwIfDlnaFault('<s:Envelope><s:Body>OK</s:Body></s:Envelope>'),
+      returnsNormally,
+    );
   });
 }

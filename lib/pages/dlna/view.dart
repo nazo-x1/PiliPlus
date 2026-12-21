@@ -9,6 +9,8 @@ import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:PiliPlus/utils/dlna_utils.dart';
 import 'package:PiliPlus/utils/permission_handler.dart';
 import 'package:dlna_dart/dlna.dart';
+import 'package:dlna_dart/xmlParser.dart' show VideoMime;
+import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,9 +26,17 @@ class _DLNAPageState extends State<DLNAPage> {
   final Map<String, DLNADevice> _deviceList = {};
   late final _url = Get.parameters['url']!;
   late final _title = Get.parameters['title'];
+  late final _type = switch (Get.parameters['type']) {
+    'hls' => VideoMime.hls,
+    'flv' => VideoMime.flv,
+    'ts' => VideoMime.ts,
+    'mp4' => VideoMime.mp4,
+    _ => VideoMime.any,
+  };
 
   Timer? _timer;
   bool _isSearching = false;
+  bool _isCasting = false;
   PermissionStatus? _permissionStatus;
   String? _searchError;
   DLNADevice? _lastDevice;
@@ -145,14 +155,29 @@ class _DLNAPageState extends State<DLNAPage> {
             ),
             subtitle: Text(key),
             onTap: () async {
-              if (isCurr) return;
+              if (_isCasting || (isCurr && _lastDevice != null)) return;
               normalizeLegacyDlnaControlUrls(device);
               _lastDevice?.pause();
               _lastDevice = device;
               _lastDeviceKey = key;
+              _isCasting = true;
               setState(() {});
-              await device.setUrl(_url, title: _title ?? '');
-              await device.play();
+              try {
+                final response = await device.setUrl(
+                  _url,
+                  title: _title ?? '',
+                  type: _type,
+                );
+                throwIfDlnaFault(response);
+                await device.play();
+              } catch (e) {
+                _lastDevice = null;
+                _lastDeviceKey = null;
+                SmartDialog.showToast('投屏失败：${describeDlnaError(e)}');
+              } finally {
+                _isCasting = false;
+                if (mounted) setState(() {});
+              }
             },
           );
         },

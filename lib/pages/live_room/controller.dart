@@ -37,6 +37,7 @@ import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/connectivity_utils.dart';
 import 'package:PiliPlus/utils/danmaku_utils.dart';
+import 'package:PiliPlus/utils/dlna_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
@@ -244,8 +245,20 @@ class LiveRoomController extends GetxController
   }
 
   void onCast() {
-    final url = videoUrl;
-    if (url == null || url.isEmpty) {
+    if (videoUrl == null || stream.isEmpty) {
+      SmartDialog.showToast('直播地址尚未准备好');
+      return;
+    }
+
+    final castSource = findLiveDlnaSource(stream);
+    final url = castSource?.url ?? videoUrl!;
+    final formatName = stream
+        .getOrFirst(streamIndex)
+        .format
+        .getOrFirst(formatIndex)
+        .formatName;
+    final mimeType = castSource?.type ?? liveDlnaMimeType(formatName);
+    if (url.isEmpty) {
       SmartDialog.showToast('直播地址尚未准备好');
       return;
     }
@@ -254,6 +267,7 @@ class LiveRoomController extends GetxController
       parameters: {
         'url': url,
         'title': title.value,
+        if (mimeType case final type?) 'type': type.name,
       },
     );
   }
