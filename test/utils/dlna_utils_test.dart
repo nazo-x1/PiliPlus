@@ -8,13 +8,14 @@ import 'package:dlna_dart/dlna.dart';
 import 'package:dlna_dart/xmlParser.dart' show DeviceInfo, VideoMime;
 import 'package:flutter_test/flutter_test.dart';
 
-CodecItem codec(String name) => CodecItem(
-  codecName: name,
-  currentQn: LiveQuality.bluRay,
-  acceptQn: const [LiveQuality.bluRay],
-  baseUrl: '/live/index.m3u8',
-  urlInfo: [UrlInfo(host: 'https://live.example.com', extra: '?token=1')],
-);
+CodecItem codec(String name, {String baseUrl = '/live/index.m3u8'}) =>
+    CodecItem(
+      codecName: name,
+      currentQn: LiveQuality.bluRay,
+      acceptQn: const [LiveQuality.bluRay],
+      baseUrl: baseUrl,
+      urlInfo: [UrlInfo(host: 'https://live.example.com', extra: '?token=1')],
+    );
 
 DLNADevice deviceWithControlUrl(String path) => DLNADevice(
   DeviceInfo(
@@ -113,15 +114,24 @@ void main() {
       Stream(
         protocolName: 'http_hls',
         format: [
-          Format(formatName: 'fmp4', codec: [codec('avc')]),
-          Format(formatName: 'ts', codec: [codec('hevc'), codec('avc')]),
+          Format(
+            formatName: 'fmp4',
+            codec: [codec('avc', baseUrl: '/live/fmp4-avc.m3u8')],
+          ),
+          Format(
+            formatName: 'ts',
+            codec: [
+              codec('hevc', baseUrl: '/live/ts-hevc.m3u8'),
+              codec('avc', baseUrl: '/live/ts-avc.m3u8'),
+            ],
+          ),
         ],
       ),
     ]);
 
     expect(source, isNotNull);
     expect(source!.type, VideoMime.hls);
-    expect(source.url, 'https://live.example.com/live/index.m3u8?token=1');
+    expect(source.url, 'https://live.example.com/live/ts-avc.m3u8?token=1');
   });
 
   test('live casting returns null when no HLS source is available', () {
